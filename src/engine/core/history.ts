@@ -1,4 +1,4 @@
-import type { PixelBuffer } from '../types';
+import type { PixelBuffer, TextStyle } from '../types';
 import { HISTORY_LIMITS } from '../config';
 import { bufferBytes, cropBuffer, diffBounds } from '../utils/pixels';
 
@@ -17,6 +17,15 @@ import { bufferBytes, cropBuffer, diffBounds } from '../utils/pixels';
  *    期間所有 push() 合併成同一步，放開時才完成。
  */
 
+/** 文字物件的原始資料（再次編輯時使用；畫面上顯示的是 assetId 的圖片） */
+export interface TextObjectData {
+  value: string;
+  style: TextStyle;
+  color: string;
+  /** 背景填色（style.fill 為 true 時使用） */
+  background: string;
+}
+
 export interface ObjectState {
   id: number;
   assetId: string;
@@ -24,6 +33,8 @@ export interface ObjectState {
   y: number;
   w: number;
   h: number;
+  /** 有值表示這是文字物件 */
+  text?: TextObjectData;
 }
 
 /** 可被紀錄的畫布介面（測試時可用純資料實作） */
@@ -88,7 +99,12 @@ interface Pending {
 }
 
 const sameState = (a: ObjectState, b: ObjectState) =>
-  a.assetId === b.assetId && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+  a.assetId === b.assetId &&
+  a.x === b.x &&
+  a.y === b.y &&
+  a.w === b.w &&
+  a.h === b.h &&
+  JSON.stringify(a.text) === JSON.stringify(b.text);
 
 /** 比對兩份物件清單，找出每個物件的變化 */
 export function diffObjects(before: ObjectState[], after: ObjectState[]): ObjectChange[] {

@@ -186,6 +186,8 @@ const en: MessageSchema = {
     obj: {
       lock: 'Lock to canvas',
       lockTitle: 'Lock to canvas (Enter)',
+      edit: 'Edit',
+      editTitle: 'Edit text (or click the text again)',
       cutTitle: 'Cut (Ctrl/⌘+X)',
       copyTitle: 'Copy (Ctrl/⌘+C)',
       deleteTitle: 'Delete (Delete)',

@@ -1,12 +1,14 @@
 import type { App, Point, TextAlign, TextStyle, Tool } from '../types';
-import { h } from '../utils/dom';
+import type { TextObjectData } from '../core/history';
+import { createCanvas2D, h } from '../utils/dom';
 import { labelProps } from '../i18n';
 import { TEXT_FONTS, TEXT_SIZE_RANGE } from '../config';
 
 /**
  * 文字工具：在畫布上點一下開啟文字框，上方出現格式列
  * （字型、大小、粗體、斜體、底線、刪除線、對齊、背景填色）。
- * 格式即時套用到文字框；按 Ctrl/⌘+Enter、點畫布其他地方或切換工具時寫入畫布。
+ * 格式即時套用到文字框；按 Ctrl/⌘+Enter、點畫布其他地方或切換工具時確定。
+ * 確定後成為「文字物件」：可拖曳移動、再點一次回到文字框編輯，按「鎖定」才畫進畫布。
  * 格式設定會沿用到下一個文字框。
  */
 
@@ -20,6 +22,10 @@ let box: HTMLDivElement | null = null;
 let input: HTMLTextAreaElement | null = null;
 let pos: Point | null = null;
 let syncBar: (() => void) | null = null;
+/** 正在編輯的文字物件 id（null = 新的文字） */
+let editingId: number | null = null;
+/** 背景填色：新文字用次色，編輯時沿用物件原本的顏色 */
+let background = '';
 
 const isActive = () => box?.style.display === 'block';
 const styleOf = (app: App) => app.store.get('textStyle');
@@ -44,7 +50,7 @@ function applyStyle(app: App) {
     fontStyle: st.italic ? 'italic' : 'normal',
     textDecoration: decorationOf(st),
     textAlign: st.align,
-    background: st.fill ? app.store.get('secondary') : '',
+    background: st.fill ? background : '',
   });
   autosize(app);
 }
@@ -64,50 +70,123 @@ function setStyle(app: App, patch: Partial<TextStyle>) {
   app.store.set('textStyle', { ...styleOf(app), ...patch });
 }
 
-/** 把文字框的內容畫到畫布上，外觀與文字框一致 */
-function commit(app: App) {
-  if (!input || !box || !isActive()) return;
-  const value = input.value;
-  const boxW = input.offsetWidth;
-  const boxH = input.offsetHeight;
-  box.style.display = 'none';
-  const at = pos;
-  pos = null;
-  if (!value.trim() || !at) return;
-
-  app.history.push();
-  const { ctx } = app.canvas;
-  const st = styleOf(app);
-  ctx.save();
+/** 把文字畫成圖片（大小與文字框相同，外觀一致） */
+function renderText(data: TextObjectData, boxW: number, boxH: number) {
+  const { canvas, ctx } = createCanvas2D(Math.max(1, Math.round(boxW)), Math.max(1, Math.round(boxH)));
+  const st = data.style;
   if (st.fill) {
-    ctx.fillStyle = app.store.get('secondary');
-    ctx.fillRect(at.x, at.y, boxW, boxH);
+    ctx.fillStyle = data.background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
   ctx.font = fontOf(st);
-  ctx.fillStyle = input.style.color || app.store.get('primary');
+  ctx.fillStyle = data.color;
   ctx.textBaseline = 'alphabetic';
 
   const lh = st.size * LINE_HEIGHT;
-  const innerW = boxW - 2 * BORDER;
+  const innerW = canvas.width - 2 * BORDER;
   const thickness = Math.max(1, Math.round(st.size / 15));
-  value.split('\n').forEach((line, i) => {
+  data.value.split('\n').forEach((line, i) => {
     const m = ctx.measureText(line);
     // 與 CSS 相同：字放在行高的正中間
     const ascent = m.fontBoundingBoxAscent ?? st.size * 0.8;
     const descent = m.fontBoundingBoxDescent ?? st.size * 0.2;
-    const top = at.y + BORDER + i * lh;
+    const top = BORDER + i * lh;
     const baseline = top + (lh - ascent - descent) / 2 + ascent;
     const offset: Record<TextAlign, number> = {
       left: 0,
       center: (innerW - m.width) / 2,
       right: innerW - m.width,
     };
-    const x = at.x + BORDER + offset[st.align];
+    const x = BORDER + offset[st.align];
     ctx.fillText(line, x, baseline);
     if (st.underline) ctx.fillRect(x, baseline + Math.max(1, st.size * 0.08), m.width, thickness);
     if (st.strike) ctx.fillRect(x, baseline - st.size * 0.3, m.width, thickness);
   });
-  ctx.restore();
+  return canvas;
+}
+
+function close() {
+  // 隱藏前先移開焦點，之後的按鍵（例如 Enter 鎖定）才會交給物件處理
+  input?.blur();
+  if (box) box.style.display = 'none';
+  const id = editingId;
+  editingId = null;
+  pos = null;
+  return id;
+}
+
+/** 確定文字框：新增文字物件，或更新正在編輯的物件 */
+function commit(app: App, { select = false } = {}) {
+  if (!input || !box || !isActive()) return;
+  const value = input.value;
+  const boxW = input.offsetWidth;
+  const boxH = input.offsetHeight;
+  const at = pos;
+  const data: TextObjectData = {
+    value,
+    style: { ...styleOf(app) },
+    color: input.style.color || app.store.get('primary'),
+    background,
+  };
+  const id = close();
+
+  if (id != null) {
+    app.objects.setHidden(id, false);
+    if (!value.trim()) return app.objects.remove(id);
+    app.history.push();
+    app.objects.updateText(id, renderText(data, boxW, boxH), data);
+    app.objects.select(select ? id : null);
+    return;
+  }
+  if (!value.trim() || !at) return;
+  app.history.push();
+  const newId = app.objects.add(renderText(data, boxW, boxH), at, data);
+  if (!select) app.objects.select(null);
+  return newId;
+}
+
+/** 取消：新的文字直接丟掉，編輯中的物件維持原狀 */
+function cancel(app: App) {
+  const id = close();
+  if (id != null) {
+    app.objects.setHidden(id, false);
+    app.objects.select(id);
+  }
+}
+
+/** 開啟文字框（新的文字或編輯既有物件） */
+function open(app: App, p: Point, value: string, color: string) {
+  if (!input || !box) return;
+  const el = input;
+  pos = p;
+  Object.assign(box.style, { display: 'block', left: p.x + 'px', top: p.y + 'px' });
+  box.classList.toggle('bar-below', p.y * app.store.get('zoom') < BAR_SPACE);
+  el.style.color = color;
+  el.value = value;
+  syncBar?.();
+  applyStyle(app);
+  // 立刻取得焦點（按下時已阻止預設行為，焦點不會被搶走），下一輪再確認一次
+  const focus = () => {
+    if (document.activeElement === el) return;
+    el.focus();
+    el.setSelectionRange(value.length, value.length);
+  };
+  focus();
+  setTimeout(focus, 0);
+}
+
+/** 編輯既有的文字物件 */
+function edit(app: App, id: number) {
+  app.finishPending();
+  const state = app.objects.get(id);
+  if (!state?.text) return;
+  const { text } = state;
+  app.objects.select(null);
+  background = text.background;
+  app.store.set('textStyle', { ...text.style });
+  open(app, { x: state.x, y: state.y }, text.value, text.color);
+  editingId = id;
+  app.objects.setHidden(id, true);
 }
 
 // ---------- 格式列 ----------
@@ -250,37 +329,30 @@ const text: Tool = {
     app.canvas.holder.append(box);
     el.addEventListener('input', () => autosize(app));
     el.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
-        el.value = '';
-        commit(app);
-      }
-      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) commit(app);
+      if (e.key === 'Escape') cancel(app);
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) commit(app, { select: true });
       e.stopPropagation(); // 輸入文字時不觸發快捷鍵
     });
     app.store.on('primary', c => {
       if (isActive()) el.style.color = c;
     });
-    app.store.on('secondary', () => {
-      if (isActive()) applyStyle(app);
+    app.store.on('secondary', c => {
+      if (!isActive()) return;
+      background = c;
+      applyStyle(app);
     });
     app.store.on('textStyle', () => {
       syncBar?.();
       if (isActive()) applyStyle(app);
     });
     app.addPending(() => commit(app));
+    app.objects.onEditText(id => edit(app, id));
   },
 
   onDown(app, p) {
-    if (!input || !box) return;
-    const el = input;
-    pos = p;
-    Object.assign(box.style, { display: 'block', left: p.x + 'px', top: p.y + 'px' });
-    box.classList.toggle('bar-below', p.y * app.store.get('zoom') < BAR_SPACE);
-    el.style.color = app.store.get('primary');
-    el.value = '';
-    syncBar?.();
-    applyStyle(app);
-    setTimeout(() => el.focus(), 0);
+    editingId = null;
+    background = app.store.get('secondary');
+    open(app, p, '', app.store.get('primary'));
   },
 };
 

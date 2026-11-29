@@ -206,4 +206,22 @@ describe('diffObjects / applyObjectChanges', () => {
   it('沒有變化的物件不會出現在紀錄中', () => {
     expect(diffObjects([obj(1, 5, 5)], [obj(1, 5, 5)])).toEqual([]);
   });
+
+  it('文字物件的文字或格式改變也會記錄', () => {
+    const style = {
+      font: 'default',
+      size: 24,
+      bold: false,
+      italic: false,
+      underline: false,
+      strike: false,
+      align: 'left' as const,
+      fill: false,
+    };
+    const text = { value: 'Hi', style, color: '#000000', background: '#ffffff' };
+    const before = { ...obj(1), text };
+    const after = { ...obj(1), text: { ...text, style: { ...style, bold: true } } };
+    expect(diffObjects([before], [after])).toHaveLength(1);
+    expect(diffObjects([before], [{ ...obj(1), text: { ...text } }])).toEqual([]);
+  });
 });
