@@ -149,14 +149,16 @@ test('噴槍會留下顏色', async ({ page }) => {
   expect(await inkCount(page, 70, 70, 140, 60)).toBeGreaterThan(10);
 });
 
-test('文字工具輸入後畫到畫布上', async ({ page }) => {
+test('文字工具輸入後成為文字物件，鎖定後畫到畫布上', async ({ page }) => {
   await selectTool(page, 'text');
-  await setSize(page, 6);
   await clickAt(page, 100, 100);
-  await expect(page.locator('.text-input')).toBeVisible();
+  await expect(page.locator('.text-input')).toBeFocused();
   await page.keyboard.type('Hi 你好');
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(page.locator('.text-input')).toBeHidden();
+  await expect(page.locator('.paste-obj.text-obj')).toHaveCount(1);
+  await page.keyboard.press('Enter'); // 鎖定
+  await expect(page.locator('.paste-obj.text-obj')).toHaveCount(0);
   expect(await inkCount(page, 100, 100, 150, 40)).toBeGreaterThan(20);
 });
 

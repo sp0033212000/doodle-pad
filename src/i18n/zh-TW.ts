@@ -181,6 +181,8 @@ export default {
     obj: {
       lock: '鎖定到畫布',
       lockTitle: '鎖定到畫布 (Enter)',
+      edit: '編輯',
+      editTitle: '編輯文字（也可以再點一次文字）',
       cutTitle: '剪下 (Ctrl/⌘+X)',
       copyTitle: '複製 (Ctrl/⌘+C)',
       deleteTitle: '刪除 (Delete)',

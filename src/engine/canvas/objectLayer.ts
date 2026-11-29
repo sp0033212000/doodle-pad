@@ -1,5 +1,5 @@
 import type { App, Rect, SizedImageSource } from '../types';
-import type { ObjectState, ObjectsPort } from '../core/history';
+import type { ObjectState, ObjectsPort, TextObjectData } from '../core/history';
 import { h } from '../utils/dom';
 import { keyOf, isMod, shouldIgnore } from '../utils/keys';
 import { labelProps } from '../i18n';
@@ -8,6 +8,7 @@ const MIN_SIZE = 5;
 
 interface LiveObject extends ObjectState {
   el: HTMLDivElement;
+  preview: HTMLCanvasElement;
 }
 
 /** 剪貼簿使用的物件資料 */
@@ -22,12 +23,14 @@ type DragStart = Rect & { mx: number; my: number; moved: boolean };
  * 失去焦點後仍可再次點選、移動、縮放，直到使用者按「鎖定」才畫進畫布。
  *
  * 物件只記錄 { id, assetId, x, y, w, h }；圖片本身存在圖片庫（app.assets）。
+ * 文字物件另外記錄 text（文字與格式），再點一次可回到文字框編輯。
  */
 export function createObjectLayer(app: App) {
   const holder = app.canvas.holder;
   const objects: LiveObject[] = []; // 依疊放順序（後面的在上層）
   let selectedId: number | null = null;
   let nextId = 1;
+  let editText: ((id: number) => void) | null = null;
 
   const find = (id: number | null) => (id == null ? undefined : objects.find(o => o.id === id));
   const sourceOf = (o: ObjectState) => app.assets.get(o.assetId).canvas;
@@ -83,12 +86,19 @@ export function createObjectLayer(app: App) {
     el.addEventListener('pointercancel', end);
   }
 
+  function drawPreview(o: LiveObject) {
+    const source = sourceOf(o);
+    o.preview.width = source.width;
+    o.preview.height = source.height;
+    o.preview.getContext('2d')!.drawImage(source, 0, 0);
+  }
+
   function build(state: ObjectState): LiveObject {
     const source = sourceOf(state);
-    const preview = h('canvas', { width: source.width, height: source.height });
-    preview.getContext('2d')!.drawImage(source, 0, 0);
-
     const o = { ...state } as LiveObject;
+    o.preview = h('canvas');
+    drawPreview(o);
+    const preview = o.preview;
     const btn = (
       action: string,
       label: { text?: string; title: string; icon: string },
@@ -111,6 +121,10 @@ export function createObjectLayer(app: App) {
         () => lock(o.id),
         'lock',
       ),
+      o.text &&
+        btn('obj-edit', { icon: '✏️', text: 'engine.obj.edit', title: 'engine.obj.editTitle' }, () =>
+          editText?.(o.id),
+        ),
       btn('obj-cut', { icon: '✂️', title: 'engine.obj.cutTitle' }, () => cut(o.id)),
       btn('obj-copy', { icon: '📄', title: 'engine.obj.copyTitle' }, () => copy(o.id)),
       btn('obj-delete', { icon: '🗑', title: 'engine.obj.deleteTitle' }, () => remove(o.id)),
@@ -118,7 +132,28 @@ export function createObjectLayer(app: App) {
     const rl = labelProps({ title: 'engine.obj.resizeTitle' });
     const resizer = h('div', { class: 'obj-resize', dataset: rl.dataset, title: rl.title });
     const ml = labelProps({ title: 'engine.obj.moveTitle' });
-    o.el = h('div', { class: 'paste-obj', dataset: ml.dataset, title: ml.title }, preview, bar, resizer);
+    o.el = h(
+      'div',
+      { class: o.text ? 'paste-obj text-obj' : 'paste-obj', dataset: ml.dataset, title: ml.title },
+      preview,
+      bar,
+      resizer,
+    );
+
+    // 文字物件：已選取時再點一下（沒有拖曳）→ 編輯文字
+    if (o.text) {
+      let clickToEdit = false;
+      o.el.addEventListener('pointerdown', e => {
+        clickToEdit = e.button === 0 && selectedId === o.id;
+      });
+      o.el.addEventListener('pointermove', e => {
+        if (e.buttons) clickToEdit = false;
+      });
+      o.el.addEventListener('pointerup', () => {
+        if (clickToEdit) editText?.(o.id);
+        clickToEdit = false;
+      });
+    }
 
     dragHandler(o.el, o, (s, dx, dy) => {
       o.x = Math.round(s.x + dx);
@@ -155,10 +190,10 @@ export function createObjectLayer(app: App) {
   }
 
   /** 新增物件（呼叫端負責先 history.push），回傳物件 id */
-  function add(source: SizedImageSource, rect: Partial<Rect> = {}): number {
+  function add(source: SizedImageSource, rect: Partial<Rect> = {}, text?: TextObjectData): number {
     const assetId = app.assets.add(source);
     const { x = 0, y = 0, w = source.width, h: hh = source.height } = rect;
-    const o = build({ id: nextId++, assetId, x, y, w, h: hh });
+    const o = build({ id: nextId++, assetId, x, y, w, h: hh, ...(text && { text }) });
     objects.push(o);
     holder.append(o.el);
     select(o.id);
@@ -179,6 +214,32 @@ export function createObjectLayer(app: App) {
     if (!o) return;
     app.history.push();
     detach(o);
+  }
+
+  /** 換掉文字物件的內容（呼叫端負責先 history.push） */
+  function updateText(id: number, source: SizedImageSource, text: TextObjectData) {
+    const o = find(id);
+    if (!o) return;
+    o.assetId = app.assets.add(source);
+    o.text = text;
+    o.w = source.width;
+    o.h = source.height;
+    drawPreview(o);
+    render(o);
+  }
+
+  /** 物件目前的狀態（含文字資料） */
+  function get(id: number): ObjectState | null {
+    const o = find(id);
+    if (!o) return null;
+    const { id: oid, assetId, x, y, w, h: hh, text } = o;
+    return { id: oid, assetId, x, y, w, h: hh, ...(text && { text }) };
+  }
+
+  /** 編輯文字時暫時隱藏物件 */
+  function setHidden(id: number, hidden: boolean) {
+    const o = find(id);
+    if (o) o.el.style.visibility = hidden ? 'hidden' : '';
   }
 
   const dataOf = (o: LiveObject): ObjectData => ({ source: sourceOf(o), x: o.x, y: o.y, w: o.w, h: o.h });
@@ -233,7 +294,15 @@ export function createObjectLayer(app: App) {
   }
 
   const serialize = (): ObjectState[] =>
-    objects.map(({ id, assetId, x, y, w, h: hh }) => ({ id, assetId, x, y, w, h: hh }));
+    objects.map(({ id, assetId, x, y, w, h: hh, text }) => ({
+      id,
+      assetId,
+      x,
+      y,
+      w,
+      h: hh,
+      ...(text && { text }),
+    }));
 
   /** 從狀態清單還原（復原 / 重做 / 自動保存） */
   function load(list: ObjectState[]) {
@@ -308,6 +377,13 @@ export function createObjectLayer(app: App) {
 
   return {
     add,
+    get,
+    updateText,
+    setHidden,
+    /** 文字工具註冊「編輯文字物件」的處理函式 */
+    onEditText(fn: (id: number) => void) {
+      editText = fn;
+    },
     select,
     lock,
     remove,
