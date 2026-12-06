@@ -18,11 +18,20 @@ async function writeText(
   await selectTool(page, 'text');
   await clickAt(page, x, y);
   await expect(bar(page)).toBeVisible();
+  await expect(textInput(page)).toBeFocused();
   if (setup) await setup(page);
   await textInput(page).focus();
   await page.keyboard.type(value);
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(bar(page)).toBeHidden();
+  await lockText(page);
+}
+
+/** 確定後的文字是可編輯的物件；按 Enter 鎖定到畫布 */
+async function lockText(page: Page) {
+  await expect(page.locator('.paste-obj.text-obj.selected')).toHaveCount(1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.paste-obj.text-obj')).toHaveCount(0);
 }
 
 const setSize = async (page: Page, v: number) => {
@@ -65,12 +74,14 @@ test('文字框開啟時顯示格式列，確定後隱藏', async ({ page }) => 
   await page.keyboard.type('Hi');
   await page.keyboard.press('ControlOrMeta+Enter');
   await expect(bar(page)).toBeHidden();
+  await lockText(page);
   expect(await inkCount(page, 55, 75, 120, 60)).toBeGreaterThan(0);
 });
 
 test('操作格式列不會結束編輯，可以繼續打字', async ({ page }) => {
   await selectTool(page, 'text');
   await clickAt(page, 60, 80);
+  await expect(textInput(page)).toBeFocused();
   await page.keyboard.type('ab');
   await ctl(page, 'bold').click();
   await setSize(page, 40);
@@ -111,6 +122,7 @@ test('斜體、底線、刪除線會套用到輸入框與畫布', async ({ page 
   await textInput(page).focus();
   await page.keyboard.type('aaa');
   await page.keyboard.press('ControlOrMeta+Enter');
+  await lockText(page);
   const below = (y: number) => inkCount(page, 20, y + 40, 80, 8);
   expect(await below(20)).toBe(0);
 
@@ -158,6 +170,7 @@ test('置中對齊：多行文字以最寬的一行置中', async ({ page }) => 
   await page.keyboard.type('i');
   await expect(textInput(page)).toHaveCSS('text-align', 'center');
   await page.keyboard.press('ControlOrMeta+Enter');
+  await lockText(page);
   // 第二行的「i」應該在第一行的中間附近，而不是靠左
   const left = await inkCount(page, 18, 55, 30, 40);
   expect(left).toBe(0);

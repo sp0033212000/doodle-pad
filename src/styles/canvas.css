@@ -245,3 +245,8 @@
 .pixel-grid[hidden] {
   display: none;
 }
+
+/* 文字物件：大小由格式列的字體大小決定，不提供縮放把手 */
+.paste-obj.text-obj .obj-resize {
+  display: none;
+}
