@@ -1,0 +1,14 @@
+name: 功能建議 Feature request
+description: 希望塗鴉板新增或改進的功能 / Suggest an idea
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: 想要什麼功能？ What would you like?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: 用在什麼情況？ What's it for?

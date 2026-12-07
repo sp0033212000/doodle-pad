@@ -5,10 +5,12 @@ const SITE = 'https://sp0033212000.github.io/doodle-pad/';
 
 test('標題、描述、canonical 與 robots', async ({ page }) => {
   await page.goto('./');
-  await expect(page).toHaveTitle('塗鴉板 Doodle Pad｜免費線上繪圖工具');
+  await expect(page).toHaveTitle(/塗鴉板 Doodle Pad.*線上小畫家/);
   const description = await page.locator('meta[name=description]').getAttribute('content');
   expect(description!.length).toBeGreaterThan(50);
   expect(description!.length).toBeLessThan(200);
+  // 常見的搜尋字：小畫家、Mac、iPad
+  for (const word of ['小畫家', 'Mac', 'iPad', 'Windows']) expect(description, word).toContain(word);
   await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', SITE);
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /index, follow/);
 });
@@ -50,6 +52,8 @@ test('sitemap.xml 列出首頁', async ({ page, request }) => {
 test('切換成英文時，頁面標題與描述跟著更新', async ({ page }) => {
   await openApp(page);
   await page.locator('[data-control=locale]').selectOption('en');
-  await expect(page).toHaveTitle('Doodle Pad — Free Online Drawing App');
-  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /free online drawing app/);
+  await expect(page).toHaveTitle(/Doodle Pad.*Paint/);
+  const description = page.locator('meta[name=description]');
+  await expect(description).toHaveAttribute('content', /free online drawing app/);
+  await expect(description).toHaveAttribute('content', /MS Paint.*Mac/);
 });

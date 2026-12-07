@@ -3,9 +3,9 @@ import type { MessageSchema } from './index';
 const en: MessageSchema = {
   app: {
     title: 'Doodle Pad',
-    pageTitle: 'Doodle Pad — Free Online Drawing App',
+    pageTitle: 'Doodle Pad — Free Online Paint App for Mac, iPad & PC',
     description:
-      'Doodle Pad is a free online drawing app inspired by classic Paint: pencil, brush, shapes, fill, lasso and magic wand selection, editable pasted objects, crop and resize. Your work is saved automatically, with Apple Pencil support and offline use.',
+      'Doodle Pad is a free online drawing app like MS Paint for Mac, iPad, Windows and Chromebook. No install or sign-up: pencil, brush, shapes, fill, text, magnifier, lasso, magic wand, autosave, Apple Pencil and offline use.',
   },
   toolbar: {
     file: 'File',
@@ -84,6 +84,8 @@ const en: MessageSchema = {
     useSecondaryTitle: 'Make left click / pen / finger draw with the primary or secondary color',
   },
   status: {
+    feedback: 'Feedback',
+    feedbackTitle: 'Report a bug or suggest an idea (GitHub)',
     pos: 'Position: {x}, {y}',
     posNone: 'Position: -',
     canvas: 'Canvas: {w} × {h}',

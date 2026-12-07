@@ -1,9 +1,9 @@
 export default {
   app: {
     title: '塗鴉板',
-    pageTitle: '塗鴉板 Doodle Pad｜免費線上繪圖工具',
+    pageTitle: '塗鴉板 Doodle Pad｜免費線上小畫家，Mac、iPad 也能用',
     description:
-      '塗鴉板 Doodle Pad 是免費、免安裝的線上繪圖工具，受傳統小畫家啟發：鉛筆、筆刷、圖形、油漆桶、套索與魔術棒選取、可編輯的貼上物件、裁切與調整大小。作品自動保存，支援 Apple Pencil 與離線使用。',
+      '塗鴉板 Doodle Pad 是免費的線上小畫家，Mac、iPad、Windows、Chromebook 打開瀏覽器就能畫，免安裝、免註冊。鉛筆、筆刷、圖形、油漆桶、文字、放大鏡、套索與魔術棒選取一應俱全，作品自動保存，支援 Apple Pencil 與離線使用。',
   },
   toolbar: {
     file: '檔案',
@@ -81,6 +81,8 @@ export default {
     useSecondaryTitle: '切換左鍵 / 筆 / 手指使用主色或次色（觸控裝置沒有右鍵）',
   },
   status: {
+    feedback: '回報問題',
+    feedbackTitle: '回報 bug 或提供建議（GitHub）',
     pos: '座標：{x}, {y}',
     posNone: '座標：-',
     canvas: '畫布：{w} × {h}',
