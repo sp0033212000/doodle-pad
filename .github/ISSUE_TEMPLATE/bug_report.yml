@@ -1,0 +1,21 @@
+name: 回報問題 Bug report
+description: 遇到錯誤或不正常的行為 / Something isn't working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生了什麼？ What happened?
+      description: 你做了什麼操作、預期看到什麼、實際看到什麼 / Steps, expected and actual result
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 裝置與瀏覽器 Device & browser
+      placeholder: 例如 MacBook / Chrome 131、iPad / Safari
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: 截圖 Screenshot
+      description: 可以直接把圖片貼上或拖進來 / Paste or drag images here

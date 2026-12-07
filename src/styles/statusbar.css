@@ -7,6 +7,7 @@
   background: var(--panel);
   border-top: 1px solid var(--border);
   color: #555;
+  white-space: nowrap;
 }
 
 .statusbar .zoom {
@@ -41,4 +42,25 @@
   border-radius: 4px;
   background: #fff;
   color: inherit;
+}
+
+.statusbar .feedback {
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.statusbar .feedback:hover {
+  text-decoration: underline;
+}
+
+/* 窄螢幕：只留畫布尺寸、縮放、回報問題與語言 */
+@media (max-width: 600px) {
+  .statusbar {
+    gap: 10px;
+    padding: 4px 8px;
+  }
+  .statusbar .pos,
+  .statusbar .tool-name {
+    display: none;
+  }
 }

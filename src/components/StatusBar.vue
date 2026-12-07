@@ -10,14 +10,17 @@ const editor = useEditorStore();
 const { cursorPos, canvasSize, tool, zoom } = storeToRefs(editor);
 
 const posText = computed(() => (cursorPos.value ? t('status.pos', cursorPos.value) : t('status.posNone')));
+/** 回饋：開啟 GitHub 的新 issue 頁（可選回報 bug 或提供建議） */
+const FEEDBACK_URL = 'https://github.com/sp0033212000/doodle-pad/issues/new/choose';
+
 const zoomText = computed(() => `${Math.round(zoom.value * 100)}%`);
 </script>
 
 <template>
   <div class="statusbar">
-    <span>{{ posText }}</span>
+    <span class="pos">{{ posText }}</span>
     <span>{{ t('status.canvas', canvasSize) }}</span>
-    <span>{{ t('status.tool', { name: t(`tools.${tool}`) }) }}</span>
+    <span class="tool-name">{{ t('status.tool', { name: t(`tools.${tool}`) }) }}</span>
     <span class="zoom">
       <button data-action="zoom-out" :title="t('status.zoomOut')" @click="editor.zoomOut()">−</button>
       <button
@@ -30,6 +33,16 @@ const zoomText = computed(() => `${Math.round(zoom.value * 100)}%`);
       </button>
       <button data-action="zoom-in" :title="t('status.zoomIn')" @click="editor.zoomIn()">+</button>
     </span>
+    <a
+      class="feedback"
+      data-action="feedback"
+      :href="FEEDBACK_URL"
+      target="_blank"
+      rel="noopener noreferrer"
+      :title="t('status.feedbackTitle')"
+    >
+      💬 {{ t('status.feedback') }}
+    </a>
     <select
       class="locale"
       data-control="locale"
